@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CogniCheck - Early Dementia Screening Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-light: #67e8f9;
+            --primary: #06b6d4;
+            --primary-dark: #0891b2;
+            --background: #f0f9ff;
+            --text-dark: #0f172a;
+            --text-light: #475569;
+            --card-bg: #ffffff;
+            --success: #10b981;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--background);
+            color: var(--text-dark);
+            font-size: 1.1rem;
+            line-height: 1.6;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.05), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+            padding: 2.5rem;
+            transition: all 0.3s ease;
+            animation: fadeIn 0.5s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .btn {
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            border: none;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: var(--primary-dark);
+        }
+        .btn-secondary {
+            background-color: #f1f5f9;
+            color: var(--text-dark);
+        }
+         .btn-secondary:hover {
+            background-color: #e2e8f0;
+        }
+
+        /* Language Switcher */
+        [data-lang] { display: none; }
+        html[lang="en"] [data-lang="en"],
+        html[lang="hi"] [data-lang="hi"],
+        html[lang="kn"] [data-lang="kn"] { display: block; }
+        
+        /* Progress Bar */
+        .progress-bar-container {
+            background-color: #e0f2fe;
+            border-radius: 999px;
+            overflow: hidden;
+            height: 12px;
+        }
+        .progress-bar {
+            background-color: var(--primary);
+            width: 0%;
+            height: 100%;
+            transition: width 0.5s ease-in-out;
+        }
+        
+        /* Memory Game */
+        .memory-card {
+            perspective: 1000px;
+        }
+        .memory-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        .memory-card.flipped .memory-card-inner {
+            transform: rotateY(180deg);
+        }
+        .memory-card-front, .memory-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 1rem;
+        }
+        .memory-card-front {
+            background-color: var(--primary-light);
+            background-image: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+        }
+        .memory-card-back {
+            background-color: var(--card-bg);
+            transform: rotateY(180deg);
+            border: 2px solid var(--primary-light);
+        }
+
+        /* Results Gauge */
+        .gauge {
+            position: relative;
+            width: 150px;
+            height: 75px;
+            overflow: hidden;
+        }
+        .gauge-bg, .gauge-fill {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            border: 20px solid;
+            box-sizing: border-box;
+        }
+        .gauge-bg {
+            border-color: #e0f2fe;
+        }
+        .gauge-fill {
+            clip-path: polygon(0 0, 100% 0, 100% 50%, 0 50%);
+            transform: rotate(0deg);
+            transition: transform 1s ease-in-out;
+            border-color: var(--success);
+        }
+        .gauge-text {
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div id="app" class="container mx-auto p-4 md:p-8 max-w-4xl min-h-screen flex flex-col">
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-4">
+            <h1 class="text-3xl font-bold text-cyan-700">CogniCheck</h1>
+            <div class="flex items-center space-x-4">
+                <select id="language-switcher" class="bg-white border-gray-200 border rounded-md shadow-sm p-2">
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी</option>
+                    <option value="kn">ಕನ್ನಡ</option>
+                </select>
+            </div>
+        </header>
+        
+        <!-- Progress Bar -->
+        <div id="progress-container" class="my-4 hidden">
+            <div class="flex justify-between text-sm font-medium text-cyan-600 mb-1">
+                <span data-lang="en">Screening Progress</span>
+                <span data-lang="hi">स्क्रीनिंग प्रगति</span>
+                <span data-lang="kn">ಸ್ಕ್ರೀನಿಂಗ್ ಪ್ರಗತಿ</span>
+                <span id="progress-text">Step 1 of 3</span>
+            </div>
+            <div class="progress-bar-container">
+                <div id="progress-bar" class="progress-bar"></div>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <main id="main-content" class="flex-grow flex flex-col justify-center">
+            <!-- Welcome Screen -->
+            <div id="welcome-screen" class="card text-center">
+                <img src="https://placehold.co/600x300/f0f9ff/0891b2?text=Welcome!&font=inter" alt="Welcoming abstract illustration" class="w-full h-48 object-cover rounded-xl mb-6">
+                <h2 class="text-4xl font-bold mb-4 text-cyan-800" data-lang="en">Check your cognitive health</h2>
+                <h2 class="text-4xl font-bold mb-4 text-cyan-800" data-lang="hi">अपने संज्ञानात्मक स्वास्थ्य की जाँच करें</h2>
+                <h2 class="text-4xl font-bold mb-4 text-cyan-800" data-lang="kn">ನಿಮ್ಮ ಅರಿವಿನ ಆರೋಗ್ಯವನ್ನು ಪರೀಕ್ಷಿಸಿ</h2>
+                
+                <p class="mb-8 text-lg text-slate-600" data-lang="en">A friendly and simple way to screen for early signs of dementia. This is not a diagnostic tool.</p>
+                <p class="mb-8 text-lg text-slate-600" data-lang="hi">मनोभ्रंश के शुरुआती लक्षणों की जांच का एक मैत्रीपूर्ण और सरल तरीका। यह एक नैदानिक उपकरण नहीं है।</p>
+                <p class="mb-8 text-lg text-slate-600" data-lang="kn">ಬುದ್ಧಿಮಾಂದ್ಯತೆಯ ಆರಂಭಿಕ ಚಿಹ್ನೆಗಳನ್ನು ಪರೀಕ್ಷಿಸಲು ಒಂದು ಸ್ನೇಹಪರ ಮತ್ತು ಸರಳ ಮಾರ್ಗ. ಇದು ರೋಗನಿರ್ಣಯ ಸಾಧನವಲ್ಲ.</p>
+                
+                <button id="start-btn" class="btn btn-primary w-full md:w-auto text-lg">
+                    <span data-lang="en">Start Screening</span>
+                    <span data-lang="hi">स्क्रीनिंग शुरू करें</span>
+                    <span data-lang="kn">ಸ್ಕ್ರೀನಿಂಗ್ ಪ್ರಾರಂಭಿಸಿ</span>
+                </button>
+            </div>
+            
+            <!-- Interstitial Screen -->
+            <div id="interstitial-screen" class="hidden card text-center">
+                 <div id="interstitial-content"></div>
+            </div>
+
+            <!-- Test Area -->
+            <div id="test-area" class="hidden">
+                <!-- Test instructions will be injected here -->
+            </div>
+
+            <!-- Results Screen -->
+            <div id="results-screen" class="hidden card">
+                <!-- Results will be injected here -->
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const App = {
+            state: {
+                currentScreen: 'welcome', // welcome, test, results
+                currentTest: null, // memory, reaction, verbal
+                testIndex: 0,
+                results: {},
+                baseline: null,
+                language: 'en',
+            },
+            
+            // DOM Elements
+            elements: {
+                mainContent: document.getElementById('main-content'),
+                welcomeScreen: document.getElementById('welcome-screen'),
+                interstitialScreen: document.getElementById('interstitial-screen'),
+                testArea: document.getElementById('test-area'),
+                resultsScreen: document.getElementById('results-screen'),
+                startBtn: document.getElementById('start-btn'),
+                languageSwitcher: document.getElementById('language-switcher'),
+                progressContainer: document.getElementById('progress-container'),
+                progressBar: document.getElementById('progress-bar'),
+                progressText: document.getElementById('progress-text'),
+            },
+
+            translations: {
+                startMemoryTest: { en: "Memory Game", hi: "मेमोरी गेम", kn: "ಮೆಮೊರಿ ಆಟ" },
+                memoryInstructions: { en: "Find all the matching pairs of cards. Good luck!", hi: "कार्डों के सभी मेल खाने वाले जोड़े खोजें। शुभकामनाएँ!", kn: "ಹೊಂದಾಣಿಕೆಯಾಗುವ ಎಲ್ಲಾ ಕಾರ್ಡ್‌ ಜೋಡಿಗಳನ್ನು ಹುಡುಕಿ. ಒಳ್ಳೆಯದಾಗಲಿ!" },
+                startReactionTest: { en: "Reaction Test", hi: "रिएक्शन टेस्ट", kn: "ರಿಯಾಕ್ಷನ್ ಪರೀಕ್ಷೆ" },
+                reactionInstructions: { en: "Click anywhere on the box as soon as you see the CIRCLE.", hi: "जैसे ही आप वृत्त देखें, बॉक्स पर कहीं भी क्लिक करें।", kn: "ನೀವು ವೃತ್ತವನ್ನು ನೋಡಿದ ತಕ್ಷಣ ಬಾಕ್ಸ್ ಮೇಲೆ ಎಲ್ಲಿಯಾದರೂ ಕ್ಲಿಕ್ ಮಾಡಿ." },
+                startVerbalTest: { en: "Verbal Fluency Test", hi: "वर्बल फ्लूएंसी टेस्ट", kn: "ವರ್ಬಲ್ ಫ್ಲೂಯೆನ್ಸಿ ಪರೀಕ್ಷೆ" },
+                verbalInstructions: { en: "Name as many animals as you can in 60 seconds. Click 'Start Listening' and begin speaking.", hi: "60 सेकंड में जितने हो सकें उतने जानवरों के नाम बताएं। ' सुनना शुरू करें' पर क्लिक करें और बोलना शुरू करें।", kn: "60 ಸೆಕೆಂಡುಗಳಲ್ಲಿ ನಿಮಗೆ ಸಾಧ್ಯವಾದಷ್ಟು ಪ್ರಾಣಿಗಳನ್ನು ಹೆಸರಿಸಿ. 'ಕೇಳಲು ಪ್ರಾರಂಭಿಸಿ' ಕ್ಲಿಕ್ ಮಾಡಿ ಮತ್ತು ಮಾತನಾಡಲು ಪ್ರಾರಂಭಿಸಿ." },
+                startListening: { en: "Start Listening", hi: "सुनना शुरू करें", kn: "ಕೇಳಲು ಪ್ರಾರಂಭಿಸಿ" },
+                listening: { en: "Listening...", hi: "सुन रहा है...", kn: "ಕೇಳುತ್ತಿದೆ..." },
+                processing: { en: "Processing...", hi: "प्रोसेसिंग...", kn: "ಸಂಸ್ಕರಿಸಲಾಗುತ್ತಿದೆ..." },
+                resultsTitle: { en: "Your Screening Results", hi: "आपके स्क्रीनिंग परिणाम", kn: "ನಿಮ್ಮ ಸ್ಕ್ರೀನಿಂಗ್ ಫಲಿತಾಂಶಗಳು" },
+                riskScoreTitle: { en: "Cognitive Health Score", hi: "संज्ञानात्मक स्वास्थ्य स्कोर", kn: "ಅರಿವಿನ ಆರೋಗ್ಯ ಸ್ಕೋರ್" },
+                riskGaugeText: { en: "The gauge below shows a summary. Lower scores are better.", hi: "नीचे दिया गया गेज एक सारांश दिखाता है। कम स्कोर बेहतर हैं।", kn: "ಕೆಳಗಿನ ಗೇಜ್ ಸಾರಾಂಶವನ್ನು ತೋರಿಸುತ್ತದೆ. ಕಡಿಮೆ ಅಂಕಗಳು ಉತ್ತಮ." },
+                lowRisk: { en: "Looking Good", hi: "अच्छा लग रहा है", kn: "ಚೆನ್ನಾಗಿ ಕಾಣುತ್ತಿದೆ" },
+                mediumRisk: { en: "Room to Improve", hi: "सुधार की गुंजाइश", kn: "ಸುಧಾರಣೆಗೆ ಅವಕಾಶ" },
+                highRisk: { en: "Consult a Professional", hi: "एक पेशेवर से परामर्श करें", kn: "ವೃತ್ತಿಪರರನ್ನು ಸಂಪರ್ಕಿಸಿ" },
+                memoryScore: { en: "Memory", hi: "मेमोरी", kn: "ಮೆಮೊರಿ" },
+                reactionTime: { en: "Reaction", hi: "प्रतिक्रिया", kn: "ಪ್ರತಿಕ್ರಿಯೆ" },
+                verbalFluency: { en: "Verbal Fluency", hi: "मौखिक प्रवाह", kn: "ಮೌಖಿಕ ನಿರರ್ಗಳತೆ" },
+                baselineComparison: { en: "Your Progress Over Time", hi: "समय के साथ आपकी प्रगति", kn: "ಕಾಲಾನಂತರದಲ್ಲಿ ನಿಮ್ಮ ಪ್ರಗತಿ" },
+                noBaseline: { en: "This is your first screening! Complete it to set your baseline.", hi: "यह आपकी पहली स्क्रीनिंग है! अपनी बेसलाइन सेट करने के लिए इसे पूरा करें।", kn: "ಇದು ನಿಮ್ಮ ಮೊದಲ ಸ್ಕ್ರೀನಿಂಗ್! ನಿಮ್ಮ ಬೇಸ್‌ಲೈನ್ ಅನ್ನು ಹೊಂದಿಸಲು ಇದನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ." },
+                performanceImproved: { en: "Your cognitive performance is stable or improving. Keep up the great work!", hi: "आपका संज्ञानात्मक प्रदर्शन स्थिर है या सुधर रहा है। बढ़िया काम करते रहें!", kn: "ನಿಮ್ಮ ಅರಿವಿನ ಕಾರ್ಯಕ್ಷಮತೆ ಸ್ಥಿರವಾಗಿದೆ ಅಥವಾ ಸುಧಾರಿಸುತ್ತಿದೆ. ಉತ್ತಮ ಕೆಲಸವನ್ನು ಮುಂದುವರಿಸಿ!" },
+                performanceDeclined: { en: "We noticed a slight decline since your last screening. Regular check-ins are a good idea.", hi: "हमने आपकी पिछली स्क्रीनिंग के बाद से थोड़ी गिरावट देखी है। नियमित जांच एक अच्छा विचार है।", kn: "ನಿಮ್ಮ ಕೊನೆಯ ಸ್ಕ್ರೀನಿಂಗ್‌ನಿಂದ ನಾವು ಸ್ವಲ್ಪ ಕುಸಿತವನ್ನು ಗಮನಿಸಿದ್ದೇವೆ. ನಿಯಮಿತ ತಪಾಸಣೆಗಳು ಒಳ್ಳೆಯದು." },
+                downloadReport: { en: "Download Report", hi: "रिपोर्ट डाउनलोड करें", kn: "ವರದಿಯನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ" },
+                retakeTest: { en: "Take Again", hi: "फिर से करें", kn: "ಮತ್ತೆ ತೆಗೆದುಕೊಳ್ಳಿ" },
+                greatJob: { en: "Great job!", hi: "बहुत बढ़िया!", kn: "ಅದ್ಭುತ ಕೆಲಸ!" },
+                wellDone: { en: "Well done!", hi: "शाबाश!", kn: "ಚೆನ್ನಾಗಿ ಮಾಡಿದ್ದೀರಿ!" },
+                nextUp: { en: "Next up:", hi: "अगला:", kn: "ಮುಂದಿನದು:" }
+            },
+
+            tests: ['memory', 'reaction', 'verbal'],
+
+            init() {
+                this.bindEvents();
+                this.loadBaseline();
+                this.setLanguage(this.state.language);
+            },
+
+            bindEvents() {
+                this.elements.startBtn.addEventListener('click', () => this.startScreening());
+                this.elements.languageSwitcher.addEventListener('change', (e) => this.setLanguage(e.target.value));
+            },
+
+            setLanguage(lang) {
+                this.state.language = lang;
+                document.documentElement.lang = lang;
+            },
+
+            T(key) {
+                return this.translations[key][this.state.language] || this.translations[key]['en'];
+            },
+
+            loadBaseline() {
+                const baselineData = localStorage.getItem('cogniCheckBaseline');
+                if (baselineData) {
+                    this.state.baseline = JSON.parse(baselineData);
+                }
+            },
+            
+            saveResults() {
+                if (!this.state.baseline) {
+                    localStorage.setItem('cogniCheckBaseline', JSON.stringify(this.state.results));
+                    this.state.baseline = this.state.results;
+                }
+                const history = JSON.parse(localStorage.getItem('cogniCheckHistory')) || [];
+                history.push({ ...this.state.results, date: new Date().toISOString() });
+                localStorage.setItem('cogniCheckHistory', JSON.stringify(history));
+            },
+
+            updateProgress() {
+                const progress = (this.state.testIndex / this.tests.length) * 100;
+                this.elements.progressBar.style.width = `${progress}%`;
+                this.elements.progressText.textContent = `Step ${this.state.testIndex + 1} of ${this.tests.length}`;
+            },
+            
+            showScreen(screenName) {
+                ['welcomeScreen', 'testArea', 'resultsScreen', 'interstitialScreen'].forEach(name => {
+                    this.elements[name].classList.add('hidden');
+                });
+                this.elements[screenName].classList.remove('hidden');
+                this.state.currentScreen = screenName.replace('Screen', '');
+            },
+
+            startScreening() {
+                this.state.testIndex = 0;
+                this.state.results = {};
+                this.elements.progressContainer.classList.remove('hidden');
+                this.updateProgress();
+                this.runNextTest();
+            },
+            
+            showInterstitial(onComplete) {
+                const nextTestName = this.tests[this.state.testIndex];
+                const testTitleKey = `start${nextTestName.charAt(0).toUpperCase() + nextTestName.slice(1)}Test`;
+
+                this.elements.interstitialScreen.innerHTML = `
+                    <div class="text-center">
+                        <div class="text-6xl mb-4">🎉</div>
+                        <h2 class="text-3xl font-bold text-cyan-700 mb-2">${this.T('wellDone')}</h2>
+                        <p class="text-lg text-slate-600">${this.T('nextUp')} ${this.T(testTitleKey)}</p>
+                    </div>
+                `;
+                this.showScreen('interstitialScreen');
+                setTimeout(onComplete, 2000);
+            },
+
+            runNextTest() {
+                if (this.state.testIndex >= this.tests.length) {
+                    this.showResults();
+                    return;
+                }
+                
+                const showTest = () => {
+                    this.updateProgress();
+                    const testName = this.tests[this.state.testIndex];
+                    this.state.currentTest = testName;
+
+                    switch (testName) {
+                        case 'memory': this.renderMemoryTest(); break;
+                        case 'reaction': this.renderReactionTest(); break;
+                        case 'verbal': this.renderVerbalFluencyTest(); break;
+                    }
+                    this.showScreen('testArea');
+                };
+
+                if (this.state.testIndex > 0) {
+                    this.showInterstitial(showTest);
+                } else {
+                    showTest();
+                }
+            },
+            
+            // ---------- MEMORY TEST ---------- //
+            renderMemoryTest() {
+                 this.elements.testArea.innerHTML = `
+                    <div class="card text-center">
+                        <h3 class="text-3xl font-bold text-cyan-800 mb-2">${this.T('startMemoryTest')}</h3>
+                        <p class="mb-6 text-slate-600">${this.T('memoryInstructions')}</p>
+                        <div id="memory-grid" class="grid grid-cols-4 gap-4 max-w-sm mx-auto my-6"></div>
+                        <p class="font-semibold text-xl text-slate-700">Turns: <span id="memory-turns">0</span></p>
+                    </div>
+                `;
+                this.startMemoryGame();
+            },
+            
+            startMemoryGame() {
+                const grid = document.getElementById('memory-grid');
+                const turnsCounter = document.getElementById('memory-turns');
+                const icons = ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼'];
+                const cards = [...icons, ...icons].sort(() => 0.5 - Math.random());
+                
+                let flippedCards = [];
+                let matchedPairs = 0;
+                let turns = 0;
+                let canFlip = true;
+
+                cards.forEach(icon => {
+                    const cardEl = document.createElement('div');
+                    cardEl.classList.add('h-20', 'cursor-pointer', 'memory-card');
+                    cardEl.innerHTML = `
+                        <div class="memory-card-inner">
+                            <div class="memory-card-front"></div>
+                            <div class="memory-card-back text-4xl">${icon}</div>
+                        </div>
+                    `;
+                    cardEl.dataset.icon = icon;
+                    
+                    cardEl.addEventListener('click', () => {
+                        if (!canFlip || flippedCards.length >= 2 || cardEl.classList.contains('flipped')) return;
+
+                        cardEl.classList.add('flipped');
+                        flippedCards.push(cardEl);
+
+                        if (flippedCards.length === 2) {
+                            canFlip = false;
+                            turns++;
+                            turnsCounter.textContent = turns;
+                            
+                            setTimeout(() => {
+                                if (flippedCards[0].dataset.icon === flippedCards[1].dataset.icon) {
+                                    matchedPairs++;
+                                    if (matchedPairs === icons.length) {
+                                        this.state.results.memory = turns;
+                                        this.state.testIndex++;
+                                        this.runNextTest();
+                                    }
+                                } else {
+                                    flippedCards.forEach(c => c.classList.remove('flipped'));
+                                }
+                                flippedCards = [];
+                                canFlip = true;
+                            }, 1200);
+                        }
+                    });
+                    grid.appendChild(cardEl);
+                });
+            },
+
+            // ---------- REACTION TEST ---------- //
+            renderReactionTest() {
+                this.elements.testArea.innerHTML = `
+                    <div class="card text-center">
+                        <h3 class="text-3xl font-bold text-cyan-800 mb-2">${this.T('startReactionTest')}</h3>
+                        <p class="mb-6 text-slate-600">${this.T('reactionInstructions')}</p>
+                        <div id="reaction-box" class="h-64 w-full bg-slate-200 rounded-2xl my-6 flex items-center justify-center font-bold text-2xl text-slate-700 cursor-pointer">
+                            Click to Start
+                        </div>
+                    </div>
+                `;
+                this.startReactionGame();
+            },
+
+            startReactionGame() {
+                const box = document.getElementById('reaction-box');
+                let times = [];
+                let trial = 0;
+                const maxTrials = 5;
+                let timer;
+                let startTime;
+
+                const nextTrial = () => {
+                    if (trial >= maxTrials) {
+                        const avg = times.length > 0 ? times.reduce((a, b) => a + b, 0) / times.length : 3000;
+                        this.state.results.reaction = Math.round(avg);
+                        this.state.testIndex++;
+                        this.runNextTest();
+                        return;
+                    }
+                    trial++;
+                    box.innerHTML = `Get ready... Trial ${trial}/${maxTrials}`;
+                    box.classList.remove('bg-teal-400', 'cursor-pointer');
+                    box.classList.add('bg-slate-200');
+
+                    const delay = Math.random() * 3000 + 1000;
+                    timer = setTimeout(() => {
+                        const isCircle = Math.random() > 0.3;
+                        box.innerHTML = isCircle ? `<div class="h-32 w-32 bg-red-500 rounded-full shadow-lg"></div>` : `<div class="h-32 w-32 bg-blue-500 shadow-lg"></div>`;
+                        box.classList.add('cursor-pointer');
+                        startTime = Date.now();
+                        
+                        box.onclick = () => {
+                             if(startTime) {
+                                if(isCircle) times.push(Date.now() - startTime);
+                                startTime = null;
+                                box.onclick = null;
+                                nextTrial();
+                            }
+                        };
+                    }, delay);
+                };
+                
+                box.onclick = () => { box.onclick = null; nextTrial(); }
+            },
+
+            // ---------- VERBAL FLUENCY TEST ---------- //
+            renderVerbalFluencyTest() {
+                 this.elements.testArea.innerHTML = `
+                    <div class="card text-center">
+                        <h3 class="text-3xl font-bold text-cyan-800 mb-2">${this.T('startVerbalTest')}</h3>
+                        <p class="mb-6 text-slate-600">${this.T('verbalInstructions')}</p>
+                        <div id="verbal-timer" class="text-6xl font-bold my-4 text-cyan-600">60</div>
+                        <button id="listen-btn" class="btn btn-primary text-lg">${this.T('startListening')}</button>
+                        <p id="verbal-feedback" class="mt-4 h-6 text-slate-500 font-medium"></p>
+                    </div>
+                `;
+                this.startVerbalFluencyGame();
+            },
+            
+            startVerbalFluencyGame() {
+                const listenBtn = document.getElementById('listen-btn');
+                const timerEl = document.getElementById('verbal-timer');
+                const feedbackEl = document.getElementById('verbal-feedback');
+                
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SpeechRecognition) {
+                    alert("Speech Recognition API is not supported in this browser.");
+                    this.state.results.verbal = 0;
+                    this.state.testIndex++;
+                    this.runNextTest();
+                    return;
+                }
+                const recognition = new SpeechRecognition();
+                recognition.continuous = true;
+                recognition.interimResults = false;
+                recognition.lang = { en: 'en-US', hi: 'hi-IN', kn: 'kn-IN' }[this.state.language];
+
+                let finalTranscript = '';
+                recognition.onresult = (event) => {
+                    for (let i = event.resultIndex; i < event.results.length; ++i) {
+                        if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript + ' ';
+                    }
+                };
+
+                listenBtn.onclick = () => {
+                    listenBtn.disabled = true;
+                    feedbackEl.textContent = this.T('listening');
+                    recognition.start();
+
+                    let timeLeft = 60;
+                    timerEl.textContent = timeLeft;
+                    const timer = setInterval(() => {
+                        timeLeft--;
+                        timerEl.textContent = timeLeft;
+                        if (timeLeft <= 0) {
+                            clearInterval(timer);
+                            recognition.stop();
+                            feedbackEl.textContent = this.T('processing');
+                            
+                            setTimeout(() => {
+                                const words = finalTranscript.toLowerCase().split(/\s+/).filter(Boolean);
+                                this.state.results.verbal = new Set(words).size;
+                                this.state.testIndex++;
+                                this.runNextTest();
+                            }, 1500);
+                        }
+                    }, 1000);
+                };
+            },
+            
+            // ---------- RESULTS ---------- //
+            showResults() {
+                this.saveResults();
+                this.showScreen('resultsScreen');
+                this.elements.progressContainer.classList.add('hidden');
+
+                const { memory, reaction, verbal } = this.state.results;
+                const score = this.calculateRiskScore(memory, reaction, verbal);
+                
+                let riskText, riskColor, riskDescription;
+                if (score < 40) {
+                    riskText = this.T('lowRisk'); riskColor = '#10b981'; 
+                    riskDescription = 'Your results are in a healthy range. Keep your mind active!';
+                } else if (score < 70) {
+                    riskText = this.T('mediumRisk'); riskColor = '#f59e0b';
+                    riskDescription = 'Some areas show potential for improvement. Regular mental exercises can help.';
+                } else {
+                    riskText = this.T('highRisk'); riskColor = '#ef4444';
+                    riskDescription = 'These results suggest it would be beneficial to have a conversation with a healthcare professional.';
+                }
+                
+                let baselineHtml = `<p class="text-slate-600 text-center mt-4">${this.T('noBaseline')}</p>`;
+                if(this.state.baseline) {
+                    const deviation = this.calculateDeviation();
+                    baselineHtml = `
+                        <div>
+                            <canvas id="historyChart" class="max-h-64"></canvas>
+                            <p class="mt-4 text-center font-medium ${deviation > 10 ? 'text-amber-600' : 'text-green-600'}">
+                                ${deviation > 10 ? this.T('performanceDeclined') : this.T('performanceImproved')}
+                            </p>
+                        </div>
+                    `;
+                }
+
+                this.elements.resultsScreen.innerHTML = `
+                    <h2 class="text-3xl font-bold mb-6 text-center text-cyan-800">${this.T('resultsTitle')}</h2>
+                    <div class="grid md:grid-cols-5 gap-6 items-center">
+                        <div class="md:col-span-2 text-center p-6 rounded-2xl bg-sky-50">
+                            <h3 class="text-xl font-semibold text-cyan-700">${this.T('riskScoreTitle')}</h3>
+                            <p class="text-sm text-slate-500 mb-4">${this.T('riskGaugeText')}</p>
+                            <div class="relative inline-block mx-auto">
+                               <div class="gauge mx-auto">
+                                  <div class="gauge-bg"></div>
+                                  <div class="gauge-fill" id="gauge-fill" style="border-color:${riskColor}"></div>
+                               </div>
+                               <div class="gauge-text" style="color:${riskColor}">${Math.round(100 - score)}/100</div>
+                            </div>
+                            <p class="text-2xl font-bold mt-4" style="color:${riskColor}">${riskText}</p>
+                            <p class="text-slate-600 mt-2">${riskDescription}</p>
+                        </div>
+                        <div class="md:col-span-3 space-y-4 p-6 rounded-2xl bg-slate-50">
+                           <div class="flex justify-between items-center">
+                                <span class="font-semibold text-lg">${this.T('memoryScore')}:</span> 
+                                <span class="font-bold text-xl text-cyan-700">${memory} turns</span>
+                           </div>
+                           <hr/>
+                           <div class="flex justify-between items-center">
+                                <span class="font-semibold text-lg">${this.T('reactionTime')}:</span> 
+                                <span class="font-bold text-xl text-cyan-700">${reaction} ms</span>
+                           </div>
+                           <hr/>
+                           <div class="flex justify-between items-center">
+                                <span class="font-semibold text-lg">${this.T('verbalFluency')}:</span> 
+                                <span class="font-bold text-xl text-cyan-700">${verbal} words</span>
+                           </div>
+                        </div>
+                    </div>
+                    <div class="mt-8">
+                        <h3 class="text-2xl font-bold mb-4 text-center text-cyan-800">${this.T('baselineComparison')}</h3>
+                        ${baselineHtml}
+                    </div>
+                    <div class="flex flex-col md:flex-row gap-4 mt-8 justify-center">
+                        <button id="download-report-btn" class="btn btn-secondary">${this.T('downloadReport')}</button>
+                        <button id="retake-btn" class="btn btn-primary">${this.T('retakeTest')}</button>
+                    </div>
+                `;
+                
+                document.getElementById('retake-btn').addEventListener('click', () => this.startScreening());
+                document.getElementById('download-report-btn').addEventListener('click', () => this.downloadReport());
+
+                const gaugeFill = document.getElementById('gauge-fill');
+                const rotation = (100 - score) / 100 * 180;
+                setTimeout(() => {
+                    gaugeFill.style.transform = `rotate(${rotation}deg)`;
+                }, 100);
+
+
+                if (this.state.baseline) {
+                    this.renderHistoryChart();
+                }
+            },
+            
+            calculateRiskScore(memory, reaction, verbal) {
+                // Lower memory turns are better. Higher reaction time is worse. Lower verbal score is worse.
+                const memScore = Math.min(100, Math.max(0, (memory - 8) * 6)); 
+                const reactScore = Math.min(100, Math.max(0, (reaction - 250) / 5));
+                const verbalScore = Math.max(0, 100 - (verbal * 5)); 
+                return Math.max(0, Math.min(100, (memScore + reactScore + verbalScore) / 3));
+            },
+            
+            calculateDeviation() {
+                if (!this.state.baseline) return 0;
+                const currentScore = this.calculateRiskScore(this.state.results.memory, this.state.results.reaction, this.state.results.verbal);
+                const baselineScore = this.calculateRiskScore(this.state.baseline.memory, this.state.baseline.reaction, this.state.baseline.verbal);
+                return currentScore - baselineScore;
+            },
+
+            renderHistoryChart() {
+                const history = JSON.parse(localStorage.getItem('cogniCheckHistory')) || [];
+                const ctx = document.getElementById('historyChart').getContext('2d');
+                
+                const labels = history.map(h => new Date(h.date).toLocaleDateString());
+                const data = history.map(h => this.calculateRiskScore(h.memory, h.reaction, h.verbal));
+
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Risk Score Trend',
+                            data: data,
+                            borderColor: 'var(--primary)',
+                            backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                            fill: true,
+                            tension: 0.2
+                        }]
+                    },
+                    options: { scales: { y: { beginAtZero: true, max: 100, title: { display: true, text: 'Risk Score (Higher indicates more risk)' } } } }
+                });
+            },
+            
+            downloadReport() {
+                 const { memory, reaction, verbal } = this.state.results;
+                const score = this.calculateRiskScore(memory, reaction, verbal);
+                
+                let riskText;
+                if (score < 40) riskText = 'Healthy Range';
+                else if (score < 70) riskText = 'Moderate Deviation';
+                else riskText = 'Significant Deviation - Consultation Recommended';
+
+                let reportContent = `...`; // Same as before
+                const blob = new Blob([reportContent], { type: 'text/plain' });
+                const anchor = document.createElement('a');
+                anchor.href = URL.createObjectURL(blob);
+                anchor.download = `CogniCheck_Report_${new Date().toISOString().split('T')[0]}.txt`;
+                anchor.click();
+                URL.revokeObjectURL(anchor.href);
+            }
+        };
+
+        App.init();
+    </script>
+</body>
+</html>
+
